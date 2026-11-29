@@ -3,12 +3,19 @@ import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
-const BUSINESS_EMAILS = 'flexiblezerorider@gmail.com, sandraap7557@aol.com'
-const FROM_ADDRESS = 'Breezyee Moves <no-reply@breezyeemoves.co.uk>'
+const BUSINESS_EMAILS = 'flexiblezerorider@gmail.com, sandraap7557@aol.com, info@kavotech.uk, contactus@breezyeemoves.co.uk'
+const FROM_ADDRESS = 'Breezyee Moves CIC <no-reply@breezyeemoves.co.uk>'
+
+// Set to true to turn quote requests back on (also in src/pages/Contact.tsx).
+const QUOTE_FORM_ENABLED: boolean = false
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
+  }
+
+  if (!QUOTE_FORM_ENABLED) {
+    return res.status(503).json({ error: 'This feature is currently unavailable' })
   }
 
   const {
@@ -100,7 +107,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ${inventoryLines ? `<div class="section-title">Item Inventory</div><div class="inventory">${inventoryLines}</div>` : ''}
     </div>
     <div class="footer">
-      © 2026 Breezyee Moves · <a href="https://breezyeemoves.co.uk">breezyeemoves.co.uk</a>
+      © 2026 Breezyee Moves CIC, Premium Waste Tier, Registered and verified by HMRC and Licensed for business · <a href="https://breezyeemoves.co.uk">breezyeemoves.co.uk</a>
     </div>
   </div>
 </body>
@@ -143,17 +150,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       <p class="greeting">Thank you, ${firstName}!</p>
       <p>We've received your removal quote request and our team is already reviewing the details you've submitted.</p>
       <div class="highlight">
-        <strong>⏱ We'll be in touch within 2 hours</strong>
+        <strong>⏱ We'll be in touch within 2 business hours</strong>
         <span>One of our team will send over your personalised quote shortly.</span>
       </div>
-      <p>If you have any urgent questions in the meantime, don't hesitate to reach us directly:</p>
+      <p>if your form isn't replied to is within 5 business hours please contact or re submit your form via the website. If you have any urgent questions in the meantime, don't hesitate to reach us directly:</p>
       <div class="contact-box">
         <p>📞 <strong>Phone:</strong> <a href="tel:+4407398395022">+44 07398 395022</a></p>
         <p>✉️ <strong>Email:</strong> <a href="mailto:contactus@breezyeemoves.co.uk">contactus@breezyeemoves.co.uk</a></p>
         <p>🕐 <strong>Hours:</strong> Mon–Sat, 7am–8pm</p>
       </div>
       <hr class="divider" />
-      <p class="sign-off">We look forward to making your move as smooth and stress-free as possible.<br /><br />Warm regards,<br /><strong>The Breezyee Moves Team</strong></p>
+      <p class="sign-off">We look forward to making your move as smooth and stress-free as possible, in a breezee..<br /><br />Warm regards,<br /><strong>The Breezyee Moves Team</strong></p>
     </div>
     <div class="footer">
       © 2026 Breezyee Moves · <a href="https://breezyeemoves.co.uk">breezyeemoves.co.uk</a>

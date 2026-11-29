@@ -46,7 +46,11 @@ const inventoryRooms: { name: string; items: string[] }[] = [
   { name: 'Boxes', items: ['Small Box', 'Medium Box', 'Large Box', 'Wardrobe Box', 'Fragile Box', 'Suitcase'] },
 ]
 
+// Set to true to turn quote requests back on (also in api/contact.ts).
+const QUOTE_FORM_ENABLED: boolean = false
+
 export default function Contact() {
+  const unavailableRef = useRef<HTMLDialogElement>(null)
   const formRef = useInView<HTMLElement>()
   const [searchParams] = useSearchParams()
   const [submitted, setSubmitted] = useState(false)
@@ -64,6 +68,10 @@ export default function Contact() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (!QUOTE_FORM_ENABLED) {
+      unavailableRef.current?.showModal()
+      return
+    }
     if (!captchaToken) return
     setSubmitError(null)
     setSubmitting(true)
@@ -275,18 +283,25 @@ export default function Contact() {
                   </div>
                 </div>
 
-                <div className="contact-form__captcha">
-                  <ReCAPTCHA
-                    ref={captchaRef}
-                    sitekey="6Ldu_KwsAAAAAHL62xddmHH8qfeTSGKbI3-xAIrq"
-                    onChange={(token) => setCaptchaToken(token)}
-                    onExpired={() => setCaptchaToken(null)}
-                  />
-                </div>
+                {QUOTE_FORM_ENABLED && (
+                  <div className="contact-form__captcha">
+                    <ReCAPTCHA
+                      ref={captchaRef}
+                      sitekey="6Ldu_KwsAAAAAHL62xddmHH8qfeTSGKbI3-xAIrq"
+                      onChange={(token) => setCaptchaToken(token)}
+                      onExpired={() => setCaptchaToken(null)}
+                    />
+                  </div>
+                )}
                 {submitError && (
                   <p className="contact-form__error">{submitError}</p>
                 )}
-                <button type="submit" className="btn btn-primary contact-form__submit" disabled={!captchaToken || submitting}>
+                <button
+                  type={QUOTE_FORM_ENABLED ? 'submit' : 'button'}
+                  className="btn btn-primary contact-form__submit"
+                  disabled={QUOTE_FORM_ENABLED && (!captchaToken || submitting)}
+                  onClick={QUOTE_FORM_ENABLED ? undefined : () => unavailableRef.current?.showModal()}
+                >
                   {submitting ? 'Sending…' : 'Get Your Quote'}
                   {!submitting && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>}
                 </button>
@@ -346,6 +361,14 @@ export default function Contact() {
           </div>
         </div>
       </section>
+
+      <dialog ref={unavailableRef} className="contact-unavailable" role="alertdialog" aria-labelledby="contact-unavailable-title">
+        <h3 id="contact-unavailable-title">Error</h3>
+        <p>This feature is currently unavailable.</p>
+        <button type="button" className="btn btn-primary" onClick={() => unavailableRef.current?.close()}>
+          Close
+        </button>
+      </dialog>
     </>
   )
 }
