@@ -47,7 +47,7 @@ const inventoryRooms: { name: string; items: string[] }[] = [
 ]
 
 // Set to true to turn quote requests back on (also in api/contact.ts).
-const QUOTE_FORM_ENABLED: boolean = false
+const QUOTE_FORM_ENABLED: boolean = true
 
 export default function Contact() {
   const unavailableRef = useRef<HTMLDialogElement>(null)
@@ -89,6 +89,7 @@ export default function Contact() {
       moveDate: getValue('move-date'),
       instructions: getValue('instructions'),
       inventory: Object.fromEntries(Object.entries(inventory).filter(([, v]) => v > 0)),
+      captchaToken,
     }
     try {
       const res = await fetch('/api/contact', {
@@ -100,6 +101,9 @@ export default function Contact() {
       setSubmitted(true)
       setTimeout(() => successRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
     } catch {
+      // A CAPTCHA token only works once, so ask for a new one before retrying.
+      captchaRef.current?.reset()
+      setCaptchaToken(null)
       setSubmitError('Something went wrong sending your request. Please try again or email us directly.')
     } finally {
       setSubmitting(false)

@@ -3,11 +3,36 @@ import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
-const BUSINESS_EMAILS = 'flexiblezerorider@gmail.com, sandraap7557@aol.com, info@kavotech.uk, contactus@breezyeemoves.co.uk'
+const BUSINESS_EMAILS = [
+  'flexiblezerorider@gmail.com',
+  'sandraap7557@aol.com',
+  'info@kavotech.uk',
+  'contactus@breezyeemoves.co.uk',
+]
 const FROM_ADDRESS = 'Breezyee Moves CIC <no-reply@breezyeemoves.co.uk>'
 
+const escapeHtml = (value: unknown) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+// The check is skipped until RECAPTCHA_SECRET_KEY is set in the environment.
+async function passesCaptcha(token: unknown) {
+  const secret = process.env.RECAPTCHA_SECRET_KEY
+  if (!secret) {
+    console.warn('RECAPTCHA_SECRET_KEY is not set: CAPTCHA not verified')
+    return true
+  }
+  if (typeof token !== 'string' || !token) return false
+
+  const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+    method: 'POST',
+    body: new URLSearchParams({ secret, response: token }),
+  })
+  const result = (await response.json()) as { success?: boolean }
+  return result.success === true
+}
+
 // Set to true to turn quote requests back on (also in src/pages/Contact.tsx).
-const QUOTE_FORM_ENABLED: boolean = false
+const QUOTE_FORM_ENABLED: boolean = true
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -30,6 +55,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     moveDate,
     instructions,
     inventory,
+    captchaToken,
   } = req.body as {
     firstName: string
     lastName: string
@@ -42,10 +68,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     moveDate?: string
     instructions?: string
     inventory?: Record<string, number>
+    captchaToken?: string
   }
 
   if (!firstName || !lastName || !email) {
     return res.status(400).json({ error: 'Missing required fields' })
+  }
+
+  try {
+    if (!(await passesCaptcha(captchaToken))) {
+      return res.status(400).json({ error: 'CAPTCHA verification failed' })
+    }
+  } catch (err) {
+    console.error('CAPTCHA error:', err)
+    return res.status(500).json({ error: 'Failed to verify CAPTCHA' })
   }
 
   // Build inventory lines for business email
@@ -55,7 +91,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .filter(([, qty]) => qty > 0)
           .map(([key, qty]) => {
             const [room, item] = key.split('::')
-            return `  ${room} — ${item} x${qty}`
+            return `  ${escapeHtml(room)} — ${escapeHtml(item)} x${escapeHtml(qty)}`
           })
           .join('\n')
       : null
@@ -93,17 +129,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     </div>
     <div class="body">
       <div class="section-title">Customer Details</div>
-      <div class="row"><span class="label">Full Name</span><span class="value">${firstName} ${lastName}</span></div>
-      <div class="row"><span class="label">Email</span><span class="value">${email}</span></div>
-      ${phone ? `<div class="row"><span class="label">Phone</span><span class="value">${phone}</span></div>` : ''}
+      <div class="row"><span class="label">Full Name</span><span class="value">${escapeHtml(firstName)} ${escapeHtml(lastName)}</span></div>
+      <div class="row"><span class="label">Email</span><span class="value">${escapeHtml(email)}</span></div>
+      ${phone ? `<div class="row"><span class="label">Phone</span><span class="value">${escapeHtml(phone)}</span></div>` : ''}
 
       <div class="section-title">Move Details</div>
-      ${service ? `<div class="row"><span class="label">Service</span><span class="value">${service}</span></div>` : ''}
-      ${propertySize ? `<div class="row"><span class="label">Property Size</span><span class="value">${propertySize}</span></div>` : ''}
-      ${currentAddress ? `<div class="row"><span class="label">Current Address</span><span class="value">${currentAddress}</span></div>` : ''}
-      ${newAddress ? `<div class="row"><span class="label">New Address</span><span class="value">${newAddress}</span></div>` : ''}
-      ${moveDate ? `<div class="row"><span class="label">Move Date</span><span class="value">${moveDate}</span></div>` : ''}
-      ${instructions ? `<div class="row"><span class="label">Instructions</span><span class="value">${instructions}</span></div>` : ''}
+      ${service ? `<div class="row"><span class="label">Service</span><span class="value">${escapeHtml(service)}</span></div>` : ''}
+      ${propertySize ? `<div class="row"><span class="label">Property Size</span><span class="value">${escapeHtml(propertySize)}</span></div>` : ''}
+      ${currentAddress ? `<div class="row"><span class="label">Current Address</span><span class="value">${escapeHtml(currentAddress)}</span></div>` : ''}
+      ${newAddress ? `<div class="row"><span class="label">New Address</span><span class="value">${escapeHtml(newAddress)}</span></div>` : ''}
+      ${moveDate ? `<div class="row"><span class="label">Move Date</span><span class="value">${escapeHtml(moveDate)}</span></div>` : ''}
+      ${instructions ? `<div class="row"><span class="label">Instructions</span><span class="value">${escapeHtml(instructions)}</span></div>` : ''}
       ${inventoryLines ? `<div class="section-title">Item Inventory</div><div class="inventory">${inventoryLines}</div>` : ''}
     </div>
     <div class="footer">
@@ -147,7 +183,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       <p>Your trusted removal specialists</p>
     </div>
     <div class="body">
-      <p class="greeting">Thank you, ${firstName}!</p>
+      <p class="greeting">Thank you, ${escapeHtml(firstName)}!</p>
       <p>We've received your removal quote request and our team is already reviewing the details you've submitted.</p>
       <div class="highlight">
         <strong>⏱ We'll be in touch within 2 business hours</strong>
@@ -170,20 +206,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 </html>`
 
   try {
-    await Promise.all([
-      resend.emails.send({
-        from: FROM_ADDRESS,
-        to: BUSINESS_EMAILS,
-        subject: `New Quote Request from ${firstName} ${lastName}`,
-        html: businessEmailHtml,
-      }),
-      resend.emails.send({
-        from: FROM_ADDRESS,
-        to: email,
-        subject: 'We\'ve received your request — Breezyee Moves',
-        html: confirmationEmailHtml,
-      }),
-    ])
+    // Resend reports failures in `error` instead of throwing.
+    const business = await resend.emails.send({
+      from: FROM_ADDRESS,
+      to: BUSINESS_EMAILS,
+      subject: `New Quote Request from ${firstName} ${lastName}`,
+      html: businessEmailHtml,
+    })
+    if (business.error) throw business.error
+
+    // The request has reached the business, so a failed confirmation is only logged.
+    const confirmation = await resend.emails.send({
+      from: FROM_ADDRESS,
+      to: email,
+      subject: 'We\'ve received your request — Breezyee Moves',
+      html: confirmationEmailHtml,
+    })
+    if (confirmation.error) console.error('Confirmation email error:', confirmation.error)
 
     return res.status(200).json({ success: true })
   } catch (err) {
